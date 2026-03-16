@@ -20,5 +20,12 @@ dist/
 *~
 .DS_Store
 
+# Uploads
+backend/uploads/*.pdf
+backend/uploads/*.docx
+backend/uploads/*.pptx
+backend/uploads/*.xlsx
+backend/uploads/*.epub
+
 # Logs
 *.log
