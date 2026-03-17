@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { search as searchApi, SearchResult } from '../lib/api';
-import { Search, FileText, Filter, BarChart3, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { search as searchApi, SearchResult, getPdfViewUrl } from '../lib/api';
+import { Search, FileText, Filter, BarChart3, X, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 
 function HighlightText({ text, query }: { text: string; query: string }) {
   if (!query.trim()) return <>{text}</>;
@@ -274,9 +274,16 @@ export default function SearchPage() {
                     </div>
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {doc.pages?.map((p: any) => (
-                        <span key={p.page_number} className="text-xs px-2 py-1 bg-amber-50 text-amber-800 rounded border border-amber-200" title={p.snippet}>
+                        <a
+                          key={p.page_number}
+                          href={doc.file_type === 'pdf' ? getPdfViewUrl(doc.document_id, p.page_number) : undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`text-xs px-2 py-1 bg-amber-50 text-amber-800 rounded border border-amber-200 ${doc.file_type === 'pdf' ? 'hover:bg-amber-100 hover:border-amber-300 cursor-pointer' : ''}`}
+                          title={p.snippet}
+                        >
                           s.{p.page_number} ({p.count}x)
-                        </span>
+                        </a>
                       ))}
                     </div>
                     {doc.pages?.[0]?.snippet && (
@@ -408,9 +415,22 @@ export default function SearchPage() {
               <div className="flex items-start gap-3">
                 <FileText className="w-5 h-5 text-blue-500 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <Link to={`/documents/${r.document_id}`} className="font-medium text-blue-700 hover:underline">
-                    {r.document_name}
-                  </Link>
+                  <div className="flex items-center justify-between">
+                    <Link to={`/documents/${r.document_id}`} className="font-medium text-blue-700 hover:underline">
+                      {r.document_name}
+                    </Link>
+                    {r.file_type === 'pdf' && (
+                      <a
+                        href={getPdfViewUrl(r.document_id, r.page_number)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 ml-2 flex items-center gap-1 text-xs px-2.5 py-1.5 bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 font-medium transition-colors"
+                        title={`PDF Sayfa ${r.page_number}`}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Sayfa {r.page_number}
+                      </a>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 mt-1">
                     {r.file_type && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 uppercase">{r.file_type}</span>}
                     <span className="text-xs text-gray-500">Sayfa {r.page_number}</span>

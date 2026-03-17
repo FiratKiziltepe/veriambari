@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { documents as docsApi, Document } from '../lib/api';
-import { FileText, Trash2, ChevronLeft, ChevronRight, RefreshCw, Loader2 } from 'lucide-react';
+import { documents as docsApi, Document, getPdfViewUrl } from '../lib/api';
+import { FileText, Trash2, ChevronLeft, ChevronRight, RefreshCw, Loader2, Eye } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 
 export default function Documents() {
@@ -113,7 +113,13 @@ export default function Documents() {
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-600">v{doc.version}</td>
                   <td className="px-4 py-3 text-sm text-gray-500">{new Date(doc.created_at).toLocaleDateString('tr-TR')}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 flex items-center gap-1">
+                    {doc.file_type === 'pdf' && doc.status === 'ready' && (
+                      <a href={getPdfViewUrl(doc.id)} target="_blank" rel="noopener noreferrer"
+                        className="p-1.5 text-gray-400 hover:text-blue-600 rounded" title="PDF Görüntüle">
+                        <Eye className="w-4 h-4" />
+                      </a>
+                    )}
                     {user?.role === 'admin' && (
                       <button onClick={() => handleDelete(doc.id)} className="p-1.5 text-gray-400 hover:text-red-500 rounded">
                         <Trash2 className="w-4 h-4" />

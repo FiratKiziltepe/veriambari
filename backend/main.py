@@ -1,5 +1,6 @@
 import os
 import sys
+import asyncio
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -11,7 +12,7 @@ from sqlalchemy import select
 
 from config import get_settings
 from database import init_db, async_session
-from models import User
+from models import User, Document
 from auth import get_password_hash
 
 settings = get_settings()
@@ -47,6 +48,21 @@ async def lifespan(app: FastAPI):
             db.add(user)
             await db.commit()
             print("Varsayılan kullanıcılar oluşturuldu: admin/admin123, editor/editor123, user/user123")
+
+    async with async_session() as db:
+        stuck = await db.execute(
+            select(Document).where(Document.status == "processing")
+        )
+        stuck_docs = stuck.scalars().all()
+        if stuck_docs:
+            print(f"[Başlangıç] {len(stuck_docs)} takılı doküman bulundu, yeniden işleniyor...")
+            from services.document_processor import process_document
+            for doc in stuck_docs:
+                doc.progress = 0
+                doc.progress_detail = "Yeniden işleniyor..."
+            await db.commit()
+            for doc in stuck_docs:
+                asyncio.create_task(process_document(doc.id))
 
     yield
 

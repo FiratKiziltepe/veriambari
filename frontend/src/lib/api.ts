@@ -63,6 +63,12 @@ export const auth = {
     api.post('/auth/register', data),
 };
 
+export function getPdfViewUrl(docId: number, page?: number): string {
+  const token = localStorage.getItem('token') || '';
+  const base = `/api/documents/${docId}/view?token=${encodeURIComponent(token)}`;
+  return page ? `${base}#page=${page}` : base;
+}
+
 export const documents = {
   upload: (file: File, metadata: DocMeta[] = [], parentId?: number, onProgress?: (pct: number) => void) => {
     const fd = new FormData();

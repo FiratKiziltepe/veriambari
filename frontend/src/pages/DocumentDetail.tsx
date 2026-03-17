@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { documents as docsApi, analysis, visual, DocMeta, Document } from '../lib/api';
+import api, { documents as docsApi, analysis, visual, DocMeta, Document, getPdfViewUrl } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
-import { FileText, Edit3, Save, BarChart3, Image, ArrowLeft, Download } from 'lucide-react';
+import { FileText, Edit3, Save, BarChart3, Image, ArrowLeft, Download, AlertCircle, RefreshCw, Eye } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function DocumentDetail() {
@@ -62,6 +62,12 @@ export default function DocumentDetail() {
             </span>
           </div>
         </div>
+        {doc.file_type === 'pdf' && doc.status === 'ready' && (
+          <a href={getPdfViewUrl(docId)} target="_blank" rel="noopener noreferrer"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium transition-colors shrink-0">
+            <Eye className="w-4 h-4" /> PDF Görüntüle
+          </a>
+        )}
       </div>
 
       {/* Tabs */}
@@ -156,14 +162,44 @@ export default function DocumentDetail() {
       {/* Images tab */}
       {activeTab === 'images' && (
         <div className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-semibold text-gray-900 mb-4">Doküman Görselleri ({images.length})</h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-semibold text-gray-900">Doküman Görselleri ({images.length})</h3>
+            {images.length > 0 && images.some((img: any) => !img.description) && (user?.role === 'admin') && (
+              <button
+                onClick={() => {
+                  api.post(`/documents/${docId}/reprocess`).then(() => {
+                    docsApi.get(docId).then(r => setDoc(r.data));
+                  }).catch(() => {});
+                }}
+                className="text-xs px-3 py-1.5 bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-100 flex items-center gap-1.5 font-medium"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Yeniden İşle
+              </button>
+            )}
+          </div>
+
+          {images.length > 0 && images.some((img: any) => !img.description) && (
+            <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-700">
+                Bazı görsellerin açıklaması ve etiketleri eksik. Bu görseller Gemini API anahtarı olmadan işlenmiş.
+                API anahtarını <code className="bg-amber-100 px-1 rounded">backend/.env</code> dosyasına ekleyip dokümanı yeniden işleyebilirsiniz.
+              </p>
+            </div>
+          )}
+
           {images.length > 0 ? (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {images.map((img: any) => (
                 <div key={img.id} className="border rounded-lg overflow-hidden">
-                  <img src={img.image_url} alt={img.description} className="w-full h-40 object-cover" />
+                  <img src={img.image_url} alt={img.description || 'Görsel'} className="w-full h-40 object-cover bg-gray-50" loading="lazy" />
                   <div className="p-2">
                     <p className="text-xs text-gray-500">Sayfa {img.page_number}</p>
+                    {img.description ? (
+                      <p className="text-xs text-gray-600 mt-1 line-clamp-2">{img.description.split('ETIKETLER:')[0].replace('AÇIKLAMA:', '').trim()}</p>
+                    ) : (
+                      <p className="text-xs text-gray-400 mt-1 italic">Açıklama yok</p>
+                    )}
                     {img.tags?.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1">
                         {img.tags.slice(0, 4).map((t: string, i: number) => (

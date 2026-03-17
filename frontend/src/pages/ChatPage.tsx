@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { analysis, documents as docsApi, search as searchApi, Document } from '../lib/api';
-import { Send, Bot, User, FileText, BookOpen, Loader2, Lightbulb, Filter, ChevronDown, ChevronUp } from 'lucide-react';
+import { Send, Bot, User, FileText, BookOpen, Loader2, Lightbulb, Filter, ChevronDown, ChevronUp, Search } from 'lucide-react';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -24,6 +24,7 @@ export default function ChatPage() {
   const [filterSinif, setFilterSinif] = useState('');
   const [filterYil, setFilterYil] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [docSearch, setDocSearch] = useState('');
 
   useEffect(() => {
     docsApi.list(1, 200).then(r => setDocs(r.data.documents)).catch(() => {});
@@ -35,6 +36,7 @@ export default function ChatPage() {
   // Filter docs based on metadata
   const filteredDocs = docs.filter(d => {
     if (d.status !== 'ready') return false;
+    if (docSearch && !d.original_name.toLowerCase().includes(docSearch.toLowerCase())) return false;
     const meta = d.metadata || [];
     if (filterDers) {
       const dersVal = meta.find(m => m.key.toLowerCase() === 'ders')?.value;
@@ -105,6 +107,14 @@ export default function ChatPage() {
         <div className="p-4 border-b border-gray-200">
           <h3 className="font-semibold text-gray-900">Doküman Seçimi</h3>
           <p className="text-xs text-gray-500 mt-1">Boş bırakırsanız tüm dokümanlarda aranır</p>
+          <div className="relative mt-2">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+            <input
+              value={docSearch} onChange={e => setDocSearch(e.target.value)}
+              placeholder="Doküman ara..."
+              className="w-full pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:border-blue-400"
+            />
+          </div>
         </div>
 
         {/* Filters toggle */}

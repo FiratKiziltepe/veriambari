@@ -213,6 +213,39 @@ async def download_document(
     return FileResponse(doc.file_path, filename=doc.original_name, media_type="application/octet-stream")
 
 
+@router.get("/{doc_id}/view")
+async def view_document(
+    doc_id: int,
+    token: str = None,
+    db: AsyncSession = Depends(get_db),
+):
+    if not token:
+        raise HTTPException(status_code=401, detail="Token gerekli")
+
+    from jose import JWTError, jwt as jose_jwt
+    try:
+        payload = jose_jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        username = payload.get("sub")
+        if not username:
+            raise HTTPException(status_code=401, detail="Geçersiz token")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Geçersiz token")
+
+    result = await db.execute(select(Document).where(Document.id == doc_id))
+    doc = result.scalar_one_or_none()
+    if not doc or not os.path.exists(doc.file_path):
+        raise HTTPException(status_code=404, detail="Doküman bulunamadı")
+
+    import mimetypes
+    mime = mimetypes.guess_type(doc.file_path)[0] or "application/octet-stream"
+    from fastapi.responses import FileResponse
+    return FileResponse(
+        doc.file_path,
+        media_type=mime,
+        headers={"Content-Disposition": f"inline; filename=\"{doc.original_name}\""},
+    )
+
+
 @router.get("/{doc_id}/pages")
 async def get_document_pages(
     doc_id: int,
@@ -271,6 +304,31 @@ async def delete_document(
     await db.commit()
     await log_action(db, admin.id, "delete_document", "document", doc_id)
     return {"message": "Doküman silindi"}
+
+
+@router.post("/{doc_id}/reprocess", response_model=DocumentResponse)
+async def reprocess_document(
+    doc_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_role("admin")),
+):
+    result = await db.execute(select(Document).where(Document.id == doc_id))
+    doc = result.scalar_one_or_none()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Doküman bulunamadı")
+
+    doc.status = "processing"
+    doc.progress = 0
+    doc.progress_detail = "Yeniden işleniyor..."
+    await db.commit()
+    await db.refresh(doc, attribute_names=["metadata_items"])
+    await log_action(db, admin.id, "reprocess_document", "document", doc.id)
+
+    from services.document_processor import process_document
+    background_tasks.add_task(process_document, doc.id)
+
+    return _doc_to_response(doc)
 
 
 @router.put("/{doc_id}/metadata")
